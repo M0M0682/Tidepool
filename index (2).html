@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidepool group chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600&display=swap">
+<style>
+:root{--bg:#EEF3F4;--panel:#fff;--ink:#12262D;--muted:#5B7078;--line:#D5E0E3;--side:#12303A;--side-ink:#DDEBEE;--side-dim:#8FB0B8;--me:#1E6F7A;--accent:#E9A23B;--err:#A32D2D;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1A1E;--panel:#15262C;--ink:#E4EEF0;--muted:#8FA6AD;--line:#26404A;--side:#0A1519;--side-ink:#C9DDE1;--side-dim:#7C9AA2;--err:#F09595;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:230px 1fr;height:100%}
+aside{background:var(--side);color:var(--side-ink);padding:20px 14px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
+aside h1{font-size:22px;font-weight:600;margin:0 8px 14px;letter-spacing:-.01em}
+.lbl{font-size:13px;color:var(--side-dim);margin:8px 8px 2px}
+.room{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 10px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;color:var(--side-ink)}
+.room:hover{background:rgba(255,255,255,.07)}
+.room[aria-current="true"]{background:rgba(255,255,255,.14);font-weight:600}
+.room:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.code{margin:8px 8px 4px;padding:10px;border:1px solid rgba(255,255,255,.18);border-radius:10px;font-size:13px;color:var(--side-dim)}
+.code b{display:block;font-size:20px;font-weight:600;letter-spacing:.08em;color:var(--side-ink);margin:2px 0 6px}
+.lnk{all:unset;cursor:pointer;font-size:13px;color:var(--accent);text-decoration:underline}
+.dmform{display:flex;flex-wrap:wrap;gap:6px;margin:4px 8px}
+.dmform input{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--side-ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 8px;text-transform:uppercase}
+.dmform .btn{padding:6px 12px}
+#dmerr{font-size:13px;color:#F5B4B4;margin:0 8px}
+.me{margin-top:auto;padding:10px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.me div{display:flex;gap:12px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h2{margin:0;font-size:18px;font-weight:600}
+header p{margin:0;font-size:14px;color:var(--muted)}
+#status{font-size:13px;color:var(--muted);padding:6px 20px;min-height:30px}
+#status.bad{color:var(--err)}
+#msgs{flex:1;overflow-y:auto;padding:8px 20px 16px;display:flex;flex-direction:column;gap:2px;min-height:0}
+.day{align-self:center;font-size:13px;color:var(--muted);margin:12px 0 6px}
+.empty{margin:auto;color:var(--muted);text-align:center;max-width:36ch}
+.row{display:flex;gap:10px;align-items:flex-end;max-width:min(640px,92%)}
+.row.mine{align-self:flex-end;flex-direction:row-reverse}
+.row.first{margin-top:10px}
+.av{flex:none;width:32px;height:32px;border-radius:50%;color:#fff;font-size:14px;font-weight:600;display:grid;place-items:center}
+.sp{flex:none;width:32px}
+.col{min-width:0}
+.meta{font-size:13px;color:var(--muted);margin:0 4px 2px}
+.mine .meta{text-align:right}
+.bub{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine .bub{background:var(--me);border-color:var(--me);color:#fff}
+#f{display:flex;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--panel)}
+textarea{flex:1;resize:none;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;max-height:120px}
+.btn{font:inherit;font-weight:600;background:var(--me);color:#fff;border:0;border-radius:10px;padding:0 18px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.gate{margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;max-width:360px;width:90%;display:flex;flex-direction:column;gap:12px}
+.gate h3{margin:0;font-size:18px}
+.gate p{margin:0;color:var(--muted);font-size:15px}
+.gate input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.gate .btn{padding:10px 18px}
+.gate .err{color:var(--err);font-size:14px;min-height:0}
+@media (max-width:720px){
+.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+aside{flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 12px;gap:4px;max-height:42vh}
+aside h1{margin:0 8px 0 0;font-size:18px}
+.lbl{display:none}
+.code,.dmform,#dms,#rooms{flex-basis:100%}
+.me{margin:0 0 0 auto;border:0;padding:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+<h1>Tidepool</h1>
+<div class="lbl">Rooms</div>
+<div id="rooms" role="list"></div>
+<div class="lbl" id="dmlbl" hidden>Direct messages</div>
+<div id="dms" role="list"></div>
+<form class="dmform" id="dmform" hidden><input id="dmcode" maxlength="12" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off"><button class="btn" type="submit">Message</button></form>
+<div id="dmerr" role="alert"></div>
+<div class="code" id="codebox" hidden><span>Your code</span><b id="mycode"></b><button class="lnk" id="copy" type="button">Copy code</button></div>
+<div class="me" id="meBox" hidden><span id="who"></span><div><button class="lnk" id="rename" type="button">Change name</button><button class="lnk" id="signout" type="button">Sign out</button></div></div>
+</aside>
+<main>
+<header><h2 id="rt"></h2><p id="rp"></p></header>
+<div id="status" role="status"></div>
+<div id="msgs" aria-live="polite"></div>
+<form id="f">
+<textarea id="t" rows="1" maxlength="1000" placeholder="Write a message" aria-label="Message" disabled></textarea>
+<button class="btn" id="send" type="submit" disabled>Send</button>
+</form>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ===== 1. Paste your own values here (Supabase dashboard > Project Settings > API) ===== */
+const SUPABASE_URL="https://wobnzqsdsgdnzpccqjal.supabase.co";
+const SUPABASE_KEY="sb_publishable_sqdbpgW1TGcGRFbdiANmWw_YPARlPZi";
+/* ===== Never paste the secret "service_role" key here. ===== */
+
+const ROOMS=[{id:"general",name:"General",topic:"Everything and anything"},{id:"games",name:"Games",topic:"What are you playing or building?"},{id:"random",name:"Random",topic:"Off-topic is welcome"}];
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let sb,me=null,myName="",myCode="",room="general",contacts={},ready=false;
+const data={},seen={},names={},ids=new Set();
+ROOMS.forEach(r=>{data[r.id]=[];seen[r.id]=0});
+
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
+const nameOf=u=>names[u]||"Someone";
+function status(m,bad){const s=$("#status");s.textContent=m||"";s.className=bad?"bad":""}
+function card(title,body,fields,btnText,onSubmit,extra){
+  const box=$("#msgs");box.replaceChildren();
+  const g=el("form","gate");g.append(el("h3",null,title));
+  if(body)g.append(el("p",null,body));
+  const inputs=fields.map(f=>{const i=el("input");i.type=f.type||"text";i.placeholder=f.ph;i.maxLength=f.max||80;i.value=f.value||"";i.setAttribute("aria-label",f.ph);i.autocomplete=f.ac||"off";g.append(i);return i});
+  const err=el("div","err");g.append(err);
+  if(btnText){const b=el("button","btn",btnText);b.type="submit";g.append(b)}
+  if(extra)g.append(extra);
+  g.onsubmit=async e=>{e.preventDefault();err.textContent="";const b=g.querySelector(".btn");if(b)b.disabled=true;try{await onSubmit(inputs.map(i=>i.value.trim()),err)}finally{if(b)b.disabled=false}};
+  box.append(g);if(inputs[0])inputs[0].focus();
+}
+
+/* ---------- boot and sign-in ---------- */
+async function boot(){
+  renderHead();renderRooms();
+  if(SUPABASE_URL.startsWith("PASTE")||SUPABASE_KEY.startsWith("PASTE")){
+    card("Almost there","Open this file in a text editor and paste your Supabase project URL and key into the two lines near the top of the script.",[],"",()=>{});return}
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){showLogin();return}
+  me=session.user.id;await afterLogin();
+}
+function showLogin(){
+  card("Sign in","Enter your email and we’ll send you a link. Click it to sign in, no password needed.",[{ph:"you@example.com",type:"email",ac:"email"}],"Email me a sign-in link",async([email],err)=>{
+    if(!email){err.textContent="Enter your email first";return}
+    const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+    if(error){err.textContent=error.message;return}
+    card("Check your email","We sent a sign-in link to "+email+". Open it on this device, then you’ll land back here.",[],"",()=>{});
+  });
+}
+async function afterLogin(){
+  const {data:p,error}=await sb.from("profiles").select("id,name").eq("id",me).maybeSingle();
+  if(error){status("Couldn’t load your profile: "+error.message,true);return}
+  if(!p){showNameGate(false);return}
+  myName=p.name;names[me]=myName;await finishSetup();
+}
+function showNameGate(existing){
+  card(existing?"Change your name":"Pick a display name",existing?"":"This is the name other people see.",[{ph:"Your name",max:24,value:existing?myName:""}],existing?"Save name":"Join the chat",async([v],err)=>{
+    if(!v){err.textContent="Enter a name first";return}
+    const q=existing?sb.from("profiles").update({name:v}).eq("id",me):sb.from("profiles").insert({id:me,name:v});
+    const {error}=await q;if(error){err.textContent=error.message;return}
+    myName=v;names[me]=v;if(existing){renderAll()}else await finishSetup();
+  });
+}
+async function finishSetup(){
+  try{
+    await ensureCode();await loadAll();subscribe();
+    ready=true;$("#meBox").hidden=false;$("#dmform").hidden=false;$("#dmlbl").hidden=false;
+    renderAll();
+  }catch(e){status("Something went wrong loading the chat: "+(e.message||e),true)}
+}
+const genCode=()=>{const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.getRandomValues(new Uint8Array(6)).forEach(b=>{s+=A[b%A.length]});return s};
+async function ensureCode(){
+  const {data:c}=await sb.from("friend_codes").select("code").eq("user_id",me).maybeSingle();
+  if(c){myCode=c.code;return}
+  for(let i=0;i<6;i++){
+    const code=genCode(),{error}=await sb.from("friend_codes").insert({user_id:me,code});
+    if(!error){myCode=code;return}
+    if(error.code!=="23505")throw error;
+  }
+  throw new Error("Couldn’t create a friend code");
+}
+
+/* ---------- loading and live updates ---------- */
+const ts=r=>Date.parse(r.created_at);
+function addMsg(r){const k="m"+r.id;if(ids.has(k))return false;ids.add(k);(data[r.room]=data[r.room]||[]).push({id:k,uid:r.user_id,text:r.text,ts:ts(r)});return true}
+function addDm(r){
+  const k="d"+r.id;if(ids.has(k))return null;ids.add(k);
+  const peer=r.from_id===me?r.to_id:r.from_id,key="dm:"+peer;
+  (data[key]=data[key]||[]).push({id:k,uid:r.from_id,text:r.text,ts:ts(r)});
+  if(!contacts[peer]){contacts[peer]=true;store.set("tp-contacts-"+me,JSON.stringify(contacts))}
+  return peer;
+}
+async function fetchNames(list){
+  const need=[...new Set(list)].filter(u=>u&&!names[u]);if(!need.length)return;
+  const {data:rows}=await sb.from("profiles").select("id,name").in("id",need);
+  (rows||[]).forEach(p=>{names[p.id]=p.name});
+}
+async function loadAll(){
+  try{contacts=JSON.parse(store.get("tp-contacts-"+me)||"{}")}catch(e){contacts={}}
+  const uids=[];
+  for(const r of ROOMS){
+    const {data:rows,error}=await sb.from("messages").select("id,room,user_id,text,created_at").eq("room",r.id).order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;
+    rows.reverse().forEach(x=>{addMsg(x);uids.push(x.user_id)});
+    const l=data[r.id];seen[r.id]=l.length?l[l.length-1].ts:0;
+  }
+  const {data:ds,error:e2}=await sb.from("dms").select("id,from_id,to_id,text,created_at").order("created_at",{ascending:true}).limit(1000);
+  if(e2)throw e2;
+  ds.forEach(d=>{addDm(d);uids.push(d.from_id,d.to_id)});
+  Object.keys(contacts).forEach(p=>uids.push(p));
+  await fetchNames(uids);
+  Object.keys(data).filter(k=>k.startsWith("dm:")).forEach(k=>{const l=data[k];seen[k]=l.length?l[l.length-1].ts:0});
+}
+function subscribe(){
+  sb.channel("tidepool")
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},async p=>{
+      if(addMsg(p.new)){await fetchNames([p.new.user_id]);if(p.new.room===room)markSeen();renderRooms();if(p.new.room===room)renderMsgs()}})
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"dms"},async p=>{
+      const peer=addDm(p.new);if(!peer)return;await fetchNames([peer]);
+      if("dm:"+peer===room)markSeen();renderRooms();if("dm:"+peer===room)renderMsgs()})
+    .subscribe(s=>{if(s==="SUBSCRIBED")status("");else if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")status("Live updates are interrupted. Reload the page to reconnect.",true)});
+}
+
+/* ---------- rendering ---------- */
+function markSeen(){const l=data[room]||[];seen[room]=l.length?l[l.length-1].ts:0}
+function renderRooms(){
+  const box=$("#rooms"),dm=$("#dms");box.replaceChildren();dm.replaceChildren();
+  const add=(host,key,label)=>{
+    const b=el("button","room");b.type="button";b.setAttribute("aria-current",key===room);b.append(el("span",null,label));
+    const l=data[key]||[],last=l.length?l[l.length-1].ts:0;
+    if(key!==room&&last>(seen[key]||0)){const d=el("span","dot");d.setAttribute("aria-label","New messages");b.append(d)}
+    b.onclick=()=>{room=key;renderAll();$("#t").focus()};host.append(b);
+  };
+  ROOMS.forEach(r=>add(box,r.id,"# "+r.name));
+  const lastOf=p=>{const l=data["dm:"+p]||[];return l.length?l[l.length-1].ts:0};
+  Object.keys(contacts).sort((a,b)=>lastOf(b)-lastOf(a)).forEach(p=>add(dm,"dm:"+p,"@ "+nameOf(p)));
+}
+function renderHead(){
+  if(room.startsWith("dm:")){$("#rt").textContent="@ "+nameOf(room.slice(3));$("#rp").textContent="Direct message. Only the two of you can read it."}
+  else{const r=ROOMS.find(x=>x.id===room);$("#rt").textContent="# "+r.name;$("#rp").textContent=r.topic}
+  $("#who").textContent=myName?"You are "+myName:"";
+  if(myCode)$("#mycode").textContent=myCode.slice(0,3)+"-"+myCode.slice(3);
+  $("#codebox").hidden=!(ready&&myCode);
+}
+function renderMsgs(){
+  if(!ready)return;
+  const box=$("#msgs");const near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  const list=data[room]||[];box.replaceChildren();
+  if(!list.length){box.append(el("div","empty","No messages yet. Say hello to start the conversation."));return}
+  let prev=null,lastDay="";
+  list.forEach(m=>{
+    const d=new Date(m.ts),day=d.toDateString();
+    if(day!==lastDay){box.append(el("div","day",d.toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"})));lastDay=day;prev=null}
+    const mine=m.uid===me,grouped=prev&&prev.uid===m.uid&&(m.ts-prev.ts)<300000;
+    const row=el("div","row"+(mine?" mine":"")+(grouped?"":" first"));
+    if(!mine){
+      if(grouped)row.append(el("div","sp"));
+      else{const a=el("div","av",nameOf(m.uid).charAt(0).toUpperCase());a.style.background="hsl("+hue(m.uid)+" 45% 36%)";a.setAttribute("aria-hidden","true");row.append(a)}
+    }
+    const col=el("div","col");
+    if(!grouped)col.append(el("div","meta",(mine?"":nameOf(m.uid)+"  ")+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})));
+    col.append(el("div","bub",m.text));row.append(col);box.append(row);prev=m;
+  });
+  if(near||list[list.length-1].uid===me)box.scrollTop=box.scrollHeight;
+}
+function renderAll(){renderHead();markSeen();renderRooms();renderMsgs();$("#t").disabled=!ready;$("#send").disabled=!ready}
+
+/* ---------- actions ---------- */
+async function send(text){
+  const isDm=room.startsWith("dm:");
+  const q=isDm?sb.from("dms").insert({to_id:room.slice(3),text}).select().single():sb.from("messages").insert({room,text}).select().single();
+  const {data:row,error}=await q;
+  if(error){status("Message not sent: "+error.message,true);return}
+  status("");
+  if(isDm){addDm(row)}else addMsg(row);
+  markSeen();renderRooms();renderMsgs();
+}
+$("#f").onsubmit=e=>{e.preventDefault();const t=$("#t"),v=t.value.trim();if(!v)return;t.value="";t.style.height="auto";send(v)};
+$("#t").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#f").requestSubmit()}});
+$("#t").addEventListener("input",e=>{const t=e.target;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,120)+"px"});
+$("#rename").onclick=()=>showNameGate(true);
+$("#signout").onclick=async()=>{await sb.auth.signOut();location.reload()};
+$("#copy").onclick=async()=>{const b=$("#copy");try{await navigator.clipboard.writeText(myCode);b.textContent="Copied"}catch(e){b.textContent="Select the code to copy"}setTimeout(()=>{b.textContent="Copy code"},2000)};
+$("#dmform").onsubmit=async e=>{
+  e.preventDefault();const err=$("#dmerr");err.textContent="";
+  const code=$("#dmcode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!code){err.textContent="Enter a code first";return}
+  if(code===myCode){err.textContent="That’s your own code";return}
+  const {data:rows,error}=await sb.rpc("find_by_code",{c:code});
+  if(error){err.textContent="Couldn’t look up that code. Try again.";return}
+  if(!rows.length){err.textContent="No one has that code. Check it and try again.";return}
+  const p=rows[0];names[p.id]=p.name;contacts[p.id]=true;store.set("tp-contacts-"+me,JSON.stringify(contacts));
+  room="dm:"+p.id;data[room]=data[room]||[];$("#dmcode").value="";renderAll();$("#t").focus();
+};
+boot();
+</script>
+</body>
+</html>
