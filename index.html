@@ -81,7 +81,7 @@ aside h1{margin:0 8px 0 0;font-size:18px}
 <div id="dms" role="list"></div>
 <form class="dmform" id="dmform" hidden><input id="dmcode" maxlength="12" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off"><button class="btn" type="submit">Message</button></form>
 <div id="dmerr" role="alert"></div>
-<div class="code" id="codebox" hidden><span>Your code</span><b id="mycode"></b><button class="lnk" id="copy" type="button">Copy code</button></div>
+<div class="code" id="codebox" hidden><span>Your code</span><b id="mycode"></b><button class="lnk" id="copy" type="button">Copy code</button><br><button class="lnk" id="invite" type="button">Copy invite link</button></div>
 <div class="me" id="meBox" hidden><span id="who"></span><div><button class="lnk" id="rename" type="button">Change name</button><button class="lnk" id="signout" type="button">Sign out</button></div></div>
 </aside>
 <main>
@@ -107,6 +107,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let sb,me=null,myName="",myCode="",room="general",contacts={},ready=false;
 const data={},seen={},names={},ids=new Set();
+try{const iv=new URLSearchParams(location.search).get("invite");if(iv){store.set("tp-invite",iv.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,12));history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
 ROOMS.forEach(r=>{data[r.id]=[];seen[r.id]=0});
 
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
@@ -129,18 +130,37 @@ async function boot(){
   renderHead();renderRooms();
   if(SUPABASE_URL.startsWith("PASTE")||SUPABASE_KEY.startsWith("PASTE")){
     card("Almost there","Open this file in a text editor and paste your Supabase project URL and key into the two lines near the top of the script.",[],"",()=>{});return}
-  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&ready)location.reload()});
   const {data:{session}}=await sb.auth.getSession();
   if(!session){showLogin();return}
   me=session.user.id;await afterLogin();
 }
 function showLogin(){
-  card("Sign in","Enter your email and we’ll send you a link. Click it to sign in, no password needed.",[{ph:"you@example.com",type:"email",ac:"email"}],"Email me a sign-in link",async([email],err)=>{
-    if(!email){err.textContent="Enter your email first";return}
-    const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
-    if(error){err.textContent=error.message;return}
-    card("Check your email","We sent a sign-in link to "+email+". Open it on this device, then you’ll land back here.",[],"",()=>{});
-  });
+  const box=$("#msgs");box.replaceChildren();
+  const g=el("form","gate");
+  g.append(el("h3",null,"Sign in or create an account"),el("p",null,"Use any email and a password you’ll remember. We don’t send you any email."));
+  const em=el("input");em.type="email";em.placeholder="you@example.com";em.autocomplete="email";em.setAttribute("aria-label","Email");
+  const pw=el("input");pw.type="password";pw.placeholder="Password (at least 6 characters)";pw.autocomplete="current-password";pw.setAttribute("aria-label","Password");
+  const err=el("div","err");
+  const b1=el("button","btn","Sign in");b1.type="submit";
+  const b2=el("button","lnk","Create a new account instead");b2.type="button";b2.style.color="var(--me)";
+  g.append(em,pw,err,b1,b2);
+  const run=async fn=>{
+    err.textContent="";const e=em.value.trim(),p=pw.value;
+    if(!e||!p){err.textContent="Enter your email and password";return}
+    b1.disabled=true;b2.disabled=true;
+    try{
+      const {data:d,error}=await fn(e,p);
+      if(error){err.textContent=error.message;return}
+      if(!d.session){err.textContent="Account created, but Supabase still wants email confirmation. Turn off “Confirm email” in Authentication settings, then sign in.";return}
+      me=d.session.user.id;await afterLogin();
+    }finally{b1.disabled=false;b2.disabled=false}
+  };
+  g.onsubmit=ev=>{ev.preventDefault();run((e,p)=>sb.auth.signInWithPassword({email:e,password:p}))};
+  b2.onclick=()=>run((e,p)=>sb.auth.signUp({email:e,password:p}));
+  box.append(g);em.focus();
 }
 async function afterLogin(){
   const {data:p,error}=await sb.from("profiles").select("id,name").eq("id",me).maybeSingle();
@@ -160,6 +180,7 @@ async function finishSetup(){
   try{
     await ensureCode();await loadAll();subscribe();
     ready=true;$("#meBox").hidden=false;$("#dmform").hidden=false;$("#dmlbl").hidden=false;
+    await handleInvite();
     renderAll();
   }catch(e){status("Something went wrong loading the chat: "+(e.message||e),true)}
 }
@@ -286,6 +307,20 @@ $("#dmform").onsubmit=async e=>{
   if(!rows.length){err.textContent="No one has that code. Check it and try again.";return}
   const p=rows[0];names[p.id]=p.name;contacts[p.id]=true;store.set("tp-contacts-"+me,JSON.stringify(contacts));
   room="dm:"+p.id;data[room]=data[room]||[];$("#dmcode").value="";renderAll();$("#t").focus();
+};
+async function handleInvite(){
+  const code=store.get("tp-invite");if(!code)return;
+  store.set("tp-invite","");
+  if(code===myCode)return;
+  try{
+    const {data:rows}=await sb.rpc("find_by_code",{c:code});
+    if(rows&&rows.length){const p=rows[0];names[p.id]=p.name;contacts[p.id]=true;store.set("tp-contacts-"+me,JSON.stringify(contacts));data["dm:"+p.id]=data["dm:"+p.id]||[];room="dm:"+p.id}
+  }catch(e){}
+}
+$("#invite").onclick=async()=>{
+  const b=$("#invite"),link=location.origin+location.pathname+"?invite="+myCode;
+  try{await navigator.clipboard.writeText(link);b.textContent="Link copied"}catch(e){b.textContent=link}
+  setTimeout(()=>{b.textContent="Copy invite link"},4000);
 };
 boot();
 </script>
