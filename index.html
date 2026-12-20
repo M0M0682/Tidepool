@@ -514,12 +514,21 @@ async function banUser(uid){
 let deferredInstall=null;
 const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-function showInstall(){$("#installSec").hidden=isStandalone()||!(deferredInstall||isIOS)}
+function showInstall(){
+  $("#installSec").hidden=isStandalone();
+  const btn=$("#install"),hint=$("#iosHint");
+  if(deferredInstall){btn.hidden=false;hint.hidden=true}
+  else{
+    btn.hidden=true;hint.hidden=false;
+    hint.textContent=isIOS?"On iPhone or iPad, open this page in Safari, tap the Share button, then choose Add to Home Screen.":"Open your browser’s menu (the three dots) and choose Install app or Add to Home screen. If you don’t see it, try Chrome, Edge, or Safari.";
+  }
+}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;showInstall()});
 window.addEventListener("appinstalled",()=>{deferredInstall=null;$("#installSec").hidden=true});
 $("#install").onclick=async()=>{
-  if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;showInstall();return}
-  $("#iosHint").hidden=!$("#iosHint").hidden;
+  if(!deferredInstall)return;
+  deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}
+  deferredInstall=null;showInstall();
 };
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 boot();
