@@ -80,6 +80,10 @@ textarea:focus{border-color:var(--me)}
 .mine .adm{justify-content:flex-end}
 .adm button{all:unset;cursor:pointer;font-size:12px;color:var(--err);text-decoration:underline;text-underline-offset:2px}
 @media (hover:hover){.adm{opacity:0;transition:opacity .15s}.row:hover .adm,.adm:focus-within{opacity:1}}
+.me div{display:flex;gap:16px;flex-wrap:wrap}
+.installbtn{margin:10px 8px 0;font:inherit;font-size:14px;font-weight:600;color:var(--side-ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;cursor:pointer;transition:background .15s}
+.installbtn:hover{background:rgba(255,255,255,.18)}
+.hint{margin:6px 10px 0;font-size:13px;color:var(--side-dim)}
 @media (prefers-reduced-motion:no-preference){.bub{animation:pop .18s ease-out}@keyframes pop{from{opacity:.3;transform:translateY(6px)}}}
 @media (max-width:720px){
 .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
@@ -105,6 +109,8 @@ header,#f{padding-left:16px;padding-right:16px}
 <form class="dmform" id="dmform" hidden><input id="dmcode" maxlength="12" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off"><button class="btn" type="submit">Message</button></form>
 <div id="dmerr" role="alert"></div>
 <div class="code" id="codebox" hidden><span>Your code</span><b id="mycode"></b><button class="lnk" id="copy" type="button">Copy code</button><br><button class="lnk" id="invite" type="button">Copy invite link</button></div>
+<button class="installbtn" id="install" type="button" hidden>Install app</button>
+<div class="hint" id="iosHint" hidden>On iPhone or iPad, open this page in Safari, tap the Share button, then choose Add to Home Screen.</div>
 <div class="me" id="meBox" hidden><span id="who"></span><div><button class="lnk" id="rename" type="button">Change name</button><button class="lnk" id="signout" type="button">Sign out</button></div></div>
 </aside>
 <main>
@@ -376,6 +382,17 @@ async function banUser(uid){
   Object.keys(data).forEach(r=>{data[r]=data[r].filter(x=>x.uid!==uid)});
   renderRooms();renderMsgs();
 }
+let deferredInstall=null;
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function showInstall(){$("#install").hidden=isStandalone()||!(deferredInstall||isIOS)}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;showInstall()});
+window.addEventListener("appinstalled",()=>{deferredInstall=null;$("#install").hidden=true;$("#iosHint").hidden=true});
+$("#install").onclick=async()=>{
+  if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;showInstall();return}
+  $("#iosHint").hidden=!$("#iosHint").hidden;
+};
+showInstall();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 boot();
 </script>
