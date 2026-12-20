@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Tidepool group chat</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F2D36">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tidepool">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,6 +76,10 @@ textarea:focus{border-color:var(--me)}
 .gate input:focus{border-color:var(--me)}
 .gate .btn{padding:12px 18px}
 .gate .err{color:var(--err);font-size:14px}
+.adm{display:flex;gap:12px;margin:3px 8px 0}
+.mine .adm{justify-content:flex-end}
+.adm button{all:unset;cursor:pointer;font-size:12px;color:var(--err);text-decoration:underline;text-underline-offset:2px}
+@media (hover:hover){.adm{opacity:0;transition:opacity .15s}.row:hover .adm,.adm:focus-within{opacity:1}}
 @media (prefers-reduced-motion:no-preference){.bub{animation:pop .18s ease-out}@keyframes pop{from{opacity:.3;transform:translateY(6px)}}}
 @media (max-width:720px){
 .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
@@ -118,7 +128,7 @@ const ROOMS=[{id:"general",name:"General",topic:"Everything and anything"},{id:"
 const $=s=>document.querySelector(s);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let sb,me=null,myName="",myCode="",room="general",contacts={},ready=false;
+let sb,me=null,myName="",myCode="",room="general",contacts={},ready=false,isAdmin=false;
 const data={},seen={},names={},ids=new Set();
 try{const iv=new URLSearchParams(location.search).get("invite");if(iv){store.set("tp-invite",iv.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,12));history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
 ROOMS.forEach(r=>{data[r.id]=[];seen[r.id]=0});
@@ -176,6 +186,11 @@ function showLogin(){
   box.append(g);em.focus();
 }
 async function afterLogin(){
+  try{
+    const {data:bn}=await sb.rpc("is_banned");
+    if(bn===true){card("You’ve been removed","The person running this chat has removed your access.",[],"",()=>{});return}
+    const {data:ad}=await sb.rpc("is_admin");isAdmin=ad===true;
+  }catch(e){}
   const {data:p,error}=await sb.from("profiles").select("id,name").eq("id",me).maybeSingle();
   if(error){status("Couldn’t load your profile: "+error.message,true);return}
   if(!p){showNameGate(false);return}
@@ -247,6 +262,10 @@ function subscribe(){
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"dms"},async p=>{
       const peer=addDm(p.new);if(!peer)return;await fetchNames([peer]);
       if("dm:"+peer===room)markSeen();renderRooms();if("dm:"+peer===room)renderMsgs()})
+    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{
+      const k="m"+p.old.id;ids.delete(k);
+      Object.keys(data).forEach(r=>{data[r]=data[r].filter(m=>m.id!==k)});
+      renderRooms();renderMsgs()})
     .subscribe(s=>{if(s==="SUBSCRIBED")status("");else if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")status("Live updates are interrupted. Reload the page to reconnect.",true)});
 }
 
@@ -288,7 +307,13 @@ function renderMsgs(){
     }
     const col=el("div","col");
     if(!grouped)col.append(el("div","meta",(mine?"":nameOf(m.uid)+"  ")+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})));
-    col.append(el("div","bub",m.text));row.append(col);box.append(row);prev=m;
+    col.append(el("div","bub",m.text));
+    if(isAdmin&&!room.startsWith("dm:")){
+      const adm=el("div","adm"),del=el("button",null,"Delete message");del.type="button";del.onclick=()=>delMsg(m);adm.append(del);
+      if(!mine){const ban=el("button",null,"Remove "+nameOf(m.uid));ban.type="button";ban.onclick=()=>banUser(m.uid);adm.append(ban)}
+      col.append(adm);
+    }
+    row.append(col);box.append(row);prev=m;
   });
   if(near||list[list.length-1].uid===me)box.scrollTop=box.scrollHeight;
 }
@@ -335,6 +360,23 @@ $("#invite").onclick=async()=>{
   try{await navigator.clipboard.writeText(link);b.textContent="Link copied"}catch(e){b.textContent=link}
   setTimeout(()=>{b.textContent="Copy invite link"},4000);
 };
+async function delMsg(m){
+  if(!confirm("Delete this message for everyone?"))return;
+  const {error}=await sb.from("messages").delete().eq("id",Number(m.id.slice(1)));
+  if(error){status("Couldn’t delete: "+error.message,true);return}
+  ids.delete(m.id);Object.keys(data).forEach(r=>{data[r]=data[r].filter(x=>x.id!==m.id)});
+  renderRooms();renderMsgs();
+}
+async function banUser(uid){
+  if(!confirm("Remove "+nameOf(uid)+" from the chat and delete all their messages?"))return;
+  const {error}=await sb.from("bans").insert({user_id:uid});
+  if(error&&error.code!=="23505"){status("Couldn’t remove them: "+error.message,true);return}
+  const {error:e2}=await sb.from("messages").delete().eq("user_id",uid);
+  if(e2){status("Removed, but couldn’t delete their messages: "+e2.message,true)}else status("");
+  Object.keys(data).forEach(r=>{data[r]=data[r].filter(x=>x.uid!==uid)});
+  renderRooms();renderMsgs();
+}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 boot();
 </script>
 </body>
